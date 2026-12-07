@@ -85,7 +85,7 @@ For answers grounded in your own policy, upload the PDF in the dashboard first. 
 
 ## Sample PDF Documents
 
-Two sample customer support PDFs are included in `src/main/resources/sample pdf/`:
+Two sample customer support PDFs are included in `src/main/resources/sample-pdf/`:
 
 - `customer_support_knowledge_base_sample.pdf`
 - `customer_support_knowledge_base_sample_2.pdf`
