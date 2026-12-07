@@ -83,6 +83,22 @@ There is not a separate chat screen yet. To try the chat endpoint, open [Swagger
 
 For answers grounded in your own policy, upload the PDF in the dashboard first. Without indexed documents, the app can still ask Ollama a general question, but it has no company policy to look up.
 
+## Sample PDF Documents
+
+Two sample customer support PDFs are included in `src/main/resources/sample pdf/`:
+
+- `customer_support_knowledge_base_sample.pdf`
+- `customer_support_knowledge_base_sample_2.pdf`
+
+They contain fictional customer support information for testing the RAG (retrieval-augmented generation) pipeline. Use them to try the document upload and question-answering flow:
+
+1. Open the RAG Debug Dashboard above and upload one of the PDFs. You can also upload a PDF through `POST /api/documents/upload` in Swagger UI.
+2. Ask a question through `POST /api/chat` in Swagger UI.
+3. Check the retrieved passages in the dashboard or use `POST /api/rag/debug` to inspect the retrieved chunks, context sent to the model, and answer.
+4. Compare the answer with the sample PDF to see whether it is supported by the document.
+
+These sample PDFs are provided for testing and demonstration purposes only.
+
 ## RAG inspection APIs
 
 The dashboard uses these endpoints. You can also try them in Swagger UI:
