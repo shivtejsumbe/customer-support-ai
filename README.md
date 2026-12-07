@@ -34,12 +34,30 @@ Application: http://localhost:8080
 ## API documentation
 Swagger UI: http://localhost:8080/swagger-ui.html
 OpenAPI JSON: http://localhost:8080/v3/api-docs
+RAG Debug Dashboard: http://localhost:8080/rag-debug.html
 
 ## API endpoints
 - `GET /api/health` — application health.
 - `POST /api/chat` — ask a customer support question (`{"question":"..."}`).
 - `POST /api/documents/upload` — upload a PDF as multipart form data in the `file` field.
 - `GET /api/documents/status` — number of chunks currently in the in-memory knowledge base.
+- `GET /api/rag/stats` — document count, chunk count, and embedding dimensions.
+- `GET /api/rag/chunks` — inspect stored chunk text; add `?includeEmbeddings=true` to include vectors.
+- `GET /api/rag/search?question=...` — retrieve the top four chunks with cosine similarity scores, without calling the LLM.
+- `POST /api/rag/debug` — return top matches, the exact context assembled for Ollama, and the generated answer.
+
+The dashboard can upload a PDF, inspect stored chunks and vectors, run retrieval without generation, or run retrieval followed by Ollama generation. The index and embeddings live in memory and reset when the application restarts.
+
+RAG inspection examples:
+```bash
+curl http://localhost:8080/api/rag/stats
+curl http://localhost:8080/api/rag/chunks
+curl 'http://localhost:8080/api/rag/chunks?includeEmbeddings=true'
+curl -G http://localhost:8080/api/rag/search --data-urlencode 'question=What is the return policy?'
+curl -X POST http://localhost:8080/api/rag/debug \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"What is the return policy?"}'
+```
 
 Health:
 ```bash

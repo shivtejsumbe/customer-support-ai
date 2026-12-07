@@ -4,12 +4,14 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.stereotype.Service;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 public class KnowledgeBaseService {
   private static final int CHUNK_SIZE = 900, OVERLAP = 120;
   private final EmbeddingModel embeddingModel;
   private final List<KnowledgeChunk> chunks = new CopyOnWriteArrayList<>();
+  private final AtomicInteger nextChunkId = new AtomicInteger(1);
 
   public KnowledgeBaseService(EmbeddingModel embeddingModel) { this.embeddingModel = embeddingModel; }
 
@@ -17,21 +19,40 @@ public class KnowledgeBaseService {
     List<String> parts = split(text);
     for (int i = 0; i < parts.size(); i++) {
       String part = parts.get(i);
-      chunks.add(new KnowledgeChunk(filename, i, part, embeddingModel.embed(part)));
+      chunks.add(new KnowledgeChunk(nextChunkId.getAndIncrement(), filename, i, part, embeddingModel.embed(part)));
     }
     return parts.size();
   }
 
   public List<KnowledgeChunk> search(String question, int topK) {
+    return searchWithScores(question, topK).stream().map(SearchResult::chunk).toList();
+  }
+
+  public List<SearchResult> searchWithScores(String question, int topK) {
+    if (question == null || question.isBlank()) throw new IllegalArgumentException("Question must not be blank.");
     if (chunks.isEmpty()) return List.of();
     float[] queryVector = embeddingModel.embed(question);
     return chunks.stream()
-      .map(c -> new ScoredChunk(c, cosine(queryVector, c.embedding())))
-      .sorted(Comparator.comparingDouble(ScoredChunk::score).reversed())
-      .limit(topK).map(ScoredChunk::chunk).toList();
+      .map(c -> new SearchResult(c, cosine(queryVector, c.embedding())))
+      .sorted(Comparator.comparingDouble(SearchResult::score).reversed())
+      .limit(topK).toList();
   }
 
   public int totalChunks() { return chunks.size(); }
+  public int chunkSize() { return CHUNK_SIZE; }
+  public int overlap() { return OVERLAP; }
+
+  public List<KnowledgeChunk> getChunks() { return List.copyOf(chunks); }
+
+  public int embeddingDimensions() {
+    return chunks.isEmpty() ? 0 : chunks.getFirst().embedding().length;
+  }
+
+  public Map<String, Long> chunksPerDocument() {
+    Map<String, Long> counts = new LinkedHashMap<>();
+    chunks.forEach(chunk -> counts.merge(chunk.filename(), 1L, Long::sum));
+    return Collections.unmodifiableMap(counts);
+  }
 
   private List<String> split(String text) {
     String value = text == null ? "" : text.replaceAll("\\s+", " ").trim();
@@ -58,6 +79,6 @@ public class KnowledgeBaseService {
     return aa == 0 || bb == 0 ? 0 : dot/(Math.sqrt(aa)*Math.sqrt(bb));
   }
 
-  public record KnowledgeChunk(String filename, int chunkNumber, String content, float[] embedding) {}
-  private record ScoredChunk(KnowledgeChunk chunk, double score) {}
+  public record KnowledgeChunk(int chunkId, String filename, int chunkNumber, String content, float[] embedding) {}
+  public record SearchResult(KnowledgeChunk chunk, double score) {}
 }

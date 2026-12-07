@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>RAG Debug Dashboard · Customer Support AI</title>
+  <style>
+    :root { color-scheme: light; --ink:#182230; --muted:#657386; --line:#e3e8ef; --paper:#fff; --wash:#f4f7fb; --blue:#2457d6; --blue-pale:#edf3ff; --green:#1c8052; --red:#a73b37; --shadow:0 12px 32px rgba(24,34,48,.06); }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--wash); color:var(--ink); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    header { padding:34px max(22px,calc((100vw - 1200px)/2)); color:#f8fafc; background:linear-gradient(120deg,#121c31,#203866); }
+    .eyebrow { color:#a9c3ff; font-size:12px; font-weight:750; letter-spacing:.13em; text-transform:uppercase; }
+    h1 { margin:7px 0 4px; font-size:clamp(25px,4vw,36px); letter-spacing:-.035em; }
+    header p { margin:0; max-width:680px; color:#c8d3e4; }
+    main { width:min(1200px,calc(100% - 36px)); margin:24px auto 54px; }
+    .toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+    .toolbar span { color:var(--muted); font-size:13px; }
+    button,.file-button { border:0; border-radius:9px; padding:10px 14px; font:inherit; font-weight:700; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .primary { color:#fff; background:var(--blue); }
+    .secondary,.file-button { color:#243244; background:#eaf0f8; }
+    .quiet { padding:8px 11px; color:var(--blue); background:var(--blue-pale); }
+    .cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:16px; }
+    .card,.panel { border:1px solid var(--line); border-radius:14px; background:var(--paper); box-shadow:var(--shadow); }
+    .card { padding:17px 18px; }
+    .card-label { color:var(--muted); font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
+    .card-value { margin-top:3px; font-size:26px; font-weight:780; letter-spacing:-.035em; }
+    .card-sub { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+    .layout { display:grid; grid-template-columns:minmax(280px,.82fr) minmax(0,1.55fr); gap:16px; align-items:start; }
+    .stack { display:grid; gap:16px; }
+    .panel { padding:20px; }
+    h2 { margin:0; font-size:18px; letter-spacing:-.02em; }
+    .section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .hint { margin:4px 0 0; color:var(--muted); font-size:13px; }
+    .upload-row { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+    input[type=file] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+    .file-label { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+    .documents { display:grid; gap:8px; margin-top:15px; }
+    .document-row { display:flex; justify-content:space-between; gap:12px; padding:9px 11px; border:1px solid var(--line); border-radius:9px; font-size:13px; }
+    .document-row strong { font-weight:650; overflow-wrap:anywhere; }
+    .document-row span { flex:none; color:var(--muted); }
+    .empty { padding:15px; color:var(--muted); background:#f7f9fc; border-radius:9px; font-size:13px; }
+    textarea { display:block; width:100%; min-height:84px; resize:vertical; border:1px solid #cbd5e1; border-radius:9px; padding:11px 12px; color:var(--ink); font:inherit; }
+    textarea:focus,input:focus-visible,button:focus-visible,.file-button:focus-visible { outline:3px solid #9db8ff; outline-offset:2px; }
+    .query-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:10px; }
+    .status { min-height:22px; margin:9px 0 0; color:var(--muted); font-size:13px; }
+    .status.error { color:var(--red); }
+    .status.success { color:var(--green); }
+    .results { display:grid; gap:10px; }
+    .result { overflow:hidden; border:1px solid var(--line); border-radius:11px; }
+    .result-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; background:#f7f9fc; font-size:12px; }
+    .source { min-width:0; overflow-wrap:anywhere; color:#40516a; font-weight:680; }
+    .score { flex:none; color:var(--blue); font-weight:780; font-variant-numeric:tabular-nums; }
+    .score-track { height:4px; background:#e8eef8; }
+    .score-fill { height:100%; background:linear-gradient(90deg,#6a96ff,#2457d6); }
+    .result-content { max-height:190px; overflow:auto; padding:12px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; }
+    .context,.answer { margin-top:16px; }
+    .context pre { max-height:240px; overflow:auto; margin:8px 0 0; padding:13px; border:1px solid var(--line); border-radius:9px; background:#f8fafc; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; }
+    .answer-box { margin-top:8px; padding:14px; border-left:3px solid var(--blue); border-radius:0 9px 9px 0; background:var(--blue-pale); white-space:pre-wrap; }
+    .chunk-list { display:grid; gap:9px; max-height:520px; overflow:auto; }
+    .chunk { border:1px solid var(--line); border-radius:10px; }
+    .chunk summary { display:flex; justify-content:space-between; gap:10px; padding:10px 11px; cursor:pointer; list-style:none; font-size:12px; }
+    .chunk summary::-webkit-details-marker { display:none; }
+    .chunk-meta { color:var(--muted); overflow-wrap:anywhere; }
+    .chunk-body { padding:0 11px 11px; }
+    .chunk-text { max-height:170px; overflow:auto; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; }
+    .vector { margin-top:9px; padding:9px; border-radius:7px; background:#f5f7fa; color:#516174; font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }
+    .switch { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; white-space:nowrap; }
+    .switch input { accent-color:var(--blue); }
+    @media (max-width:850px) { .layout { grid-template-columns:1fr; } .cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:480px) { main { width:min(100% - 22px,1200px); margin-top:14px; } header { padding:25px 17px; } .panel { padding:15px; } .cards { gap:8px; } .card { padding:13px; } .card-value { font-size:23px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Customer Support AI · Developer tools</div>
+    <h1>RAG Debug Dashboard</h1>
+    <p>Inspect the documents and chunks in memory, compare retrieval matches, and see the exact context and answer produced for a question.</p>
+  </header>
+  <main>
+    <div class="toolbar">
+      <span id="lastUpdated">Loading knowledge base…</span>
+      <button class="quiet" id="refreshButton" type="button">Refresh data</button>
+    </div>
+    <section class="cards" aria-label="RAG index summary">
+      <article class="card"><div class="card-label">Documents</div><div class="card-value" id="documentCount">—</div><div class="card-sub" id="documentNames">Uploaded PDFs held in memory</div></article>
+      <article class="card"><div class="card-label">Stored chunks</div><div class="card-value" id="chunkCount">—</div><div class="card-sub" id="chunkingInfo">Chunking settings</div></article>
+      <article class="card"><div class="card-label">Embedding size</div><div class="card-value" id="embeddingDimensions">—</div><div class="card-sub">Numbers per stored chunk vector</div></article>
+      <article class="card"><div class="card-label">Storage</div><div class="card-value" style="font-size:20px">In memory</div><div class="card-sub">Cleared when the app restarts</div></article>
+    </section>
+
+    <div class="layout">
+      <div class="stack">
+        <section class="panel">
+          <div class="section-head"><div><h2>Documents</h2><p class="hint">Upload a text-based PDF to add it to the current index.</p></div></div>
+          <form id="uploadForm" class="upload-row">
+            <label class="file-button" for="pdfFile">Choose PDF</label>
+            <input id="pdfFile" type="file" accept="application/pdf,.pdf" required>
+            <span id="fileLabel" class="file-label">No file selected</span>
+            <button class="primary" type="submit" id="uploadButton">Upload and index</button>
+          </form>
+          <p class="status" id="uploadStatus" role="status" aria-live="polite"></p>
+          <div class="documents" id="documentsList"><div class="empty">No indexed PDFs yet. Upload one to get started.</div></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <div><h2>Stored chunks</h2><p class="hint">Inspect extracted text. Vectors are optional and can make this response large.</p></div>
+            <label class="switch"><input id="includeVectors" type="checkbox"> Include vectors</label>
+          </div>
+          <div class="chunk-list" id="chunksList"><div class="empty">Loading chunks…</div></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="section-head"><div><h2>Retrieve and answer</h2><p class="hint">Retrieval-only uses cosine similarity. The debug answer uses the same matches to build the prompt.</p></div></div>
+        <label for="question"><strong>Question</strong></label>
+        <textarea id="question" placeholder="For example: What is the return policy?" required></textarea>
+        <div class="query-actions">
+          <button class="secondary" id="retrieveButton" type="button">Retrieve top 4</button>
+          <button class="primary" id="answerButton" type="button">Retrieve and ask Ollama</button>
+        </div>
+        <p class="status" id="queryStatus" role="status" aria-live="polite"></p>
+        <div id="queryOutput" hidden>
+          <div class="section-head" style="margin:17px 0 10px"><h2>Retrieved chunks</h2><span class="card-sub" id="resultCount"></span></div>
+          <div class="results" id="resultsList"></div>
+          <div class="context" id="contextSection" hidden><h2>Context sent to Ollama</h2><pre id="promptContext"></pre></div>
+          <div class="answer" id="answerSection" hidden><h2>Final LLM response</h2><div class="answer-box" id="answerText"></div></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const setStatus = (element, message, kind = "") => { element.textContent = message; element.className = `status ${kind}`; };
+    const formatScore = (score) => Number(score).toFixed(4);
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, options);
+      const raw = await response.text();
+      let body;
+      try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
+      if (!response.ok) throw new Error(body?.error || body?.message || `Request failed (${response.status})`);
+      return body;
+    }
+
+    async function loadIndex() {
+      byId("chunksList").innerHTML = '<div class="empty">Loading chunks…</div>';
+      try {
+        const [stats, chunks] = await Promise.all([
+          api("/api/rag/stats"),
+          api(`/api/rag/chunks?includeEmbeddings=${byId("includeVectors").checked}`)
+        ]);
+        byId("documentCount").textContent = stats.documentCount;
+        byId("chunkCount").textContent = stats.totalChunks;
+        byId("embeddingDimensions").textContent = stats.embeddingDimensions || "—";
+        byId("chunkingInfo").textContent = `${stats.chunkSize} character target · ${stats.overlap} character overlap`;
+        byId("documentNames").textContent = stats.documents.length ? stats.documents.map((doc) => doc.filename).join(", ") : "Uploaded PDFs held in memory";
+        byId("documentsList").innerHTML = stats.documents.length
+          ? stats.documents.map((doc) => `<div class="document-row"><strong>${escapeHtml(doc.filename)}</strong><span>${doc.chunks} chunks</span></div>`).join("")
+          : '<div class="empty">No indexed PDFs yet. Upload one to get started.</div>';
+        byId("chunksList").innerHTML = chunks.length
+          ? chunks.map((chunk) => {
+              const vector = chunk.embedding ? `<div class="vector"><strong>Vector (${chunk.embeddingDimensions} values):</strong> [${chunk.embedding.slice(0, 12).map((value) => Number(value).toFixed(4)).join(", ")}${chunk.embedding.length > 12 ? ", …" : ""}]</div>` : "";
+              return `<details class="chunk"><summary><span class="chunk-meta">#${chunk.chunkId} · ${escapeHtml(chunk.filename)} · chunk ${chunk.chunkNumber}</span><span>${chunk.content.length} chars · ${chunk.embeddingDimensions} dims</span></summary><div class="chunk-body"><p class="chunk-text">${escapeHtml(chunk.content)}</p>${vector}</div></details>`;
+            }).join("")
+          : '<div class="empty">No chunks are indexed yet.</div>';
+        byId("lastUpdated").textContent = `Index refreshed ${new Date().toLocaleTimeString()}`;
+      } catch (error) {
+        byId("chunksList").innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+        setStatus(byId("uploadStatus"), `Could not load index: ${error.message}`, "error");
+      }
+    }
+
+    function renderResults(results) {
+      byId("resultCount").textContent = `${results.length} match${results.length === 1 ? "" : "es"}`;
+      byId("resultsList").innerHTML = results.length ? results.map((result) => {
+        const percentage = Math.max(0, Math.min(100, result.score * 100));
+        return `<article class="result"><div class="result-head"><span class="source">#${result.chunkId} · ${escapeHtml(result.filename)} · chunk ${result.chunkNumber}</span><span class="score">${formatScore(result.score)}</span></div><div class="score-track"><div class="score-fill" style="width:${percentage}%"></div></div><div class="result-content">${escapeHtml(result.content)}</div></article>`;
+      }).join("") : '<div class="empty">No indexed chunks to search. Upload a PDF first.</div>';
+    }
+
+    async function retrieve(generateAnswer) {
+      const question = byId("question").value.trim();
+      if (!question) { setStatus(byId("queryStatus"), "Enter a question first.", "error"); byId("question").focus(); return; }
+      const button = byId(generateAnswer ? "answerButton" : "retrieveButton");
+      button.disabled = true;
+      byId("queryOutput").hidden = false;
+      byId("resultsList").innerHTML = '<div class="empty">Searching the in-memory index…</div>';
+      byId("contextSection").hidden = true;
+      byId("answerSection").hidden = true;
+      setStatus(byId("queryStatus"), generateAnswer ? "Retrieving chunks and waiting for Ollama…" : "Retrieving the top four chunks…");
+      try {
+        if (generateAnswer) {
+          const result = await api("/api/rag/debug", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question})});
+          renderResults(result.results);
+          byId("contextSection").hidden = false;
+          byId("promptContext").textContent = result.context || "No document context was retrieved; the no-documents prompt was used.";
+          byId("answerSection").hidden = false;
+          byId("answerText").textContent = result.answer || "The model returned an empty response.";
+          setStatus(byId("queryStatus"), "Completed with the same retrieved chunks shown above.", "success");
+        } else {
+          const result = await api(`/api/rag/search?question=${encodeURIComponent(question)}`);
+          renderResults(result.results);
+          setStatus(byId("queryStatus"), "Retrieval complete. The LLM was not called.", "success");
+        }
+      } catch (error) {
+        byId("resultsList").innerHTML = '<div class="empty">Could not retrieve chunks.</div>';
+        setStatus(byId("queryStatus"), error.message, "error");
+      } finally { button.disabled = false; }
+    }
+
+    byId("refreshButton").addEventListener("click", loadIndex);
+    byId("includeVectors").addEventListener("change", loadIndex);
+    byId("retrieveButton").addEventListener("click", () => retrieve(false));
+    byId("answerButton").addEventListener("click", () => retrieve(true));
+    byId("pdfFile").addEventListener("change", (event) => { byId("fileLabel").textContent = event.target.files[0]?.name || "No file selected"; });
+    byId("uploadForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const file = byId("pdfFile").files[0];
+      if (!file) { setStatus(byId("uploadStatus"), "Choose a PDF first.", "error"); return; }
+      const button = byId("uploadButton"); button.disabled = true;
+      setStatus(byId("uploadStatus"), `Uploading and indexing ${file.name}…`);
+      try {
+        const form = new FormData(); form.append("file", file);
+        const result = await api("/api/documents/upload", {method:"POST",body:form});
+        setStatus(byId("uploadStatus"), `${result.filename}: indexed ${result.chunksStored} chunk(s).`, "success");
+        byId("uploadForm").reset(); byId("fileLabel").textContent = "No file selected";
+        await loadIndex();
+      } catch (error) { setStatus(byId("uploadStatus"), error.message, "error"); }
+      finally { button.disabled = false; }
+    });
+
+    loadIndex();
+  </script>
+</body>
+</html>
