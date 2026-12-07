@@ -1,110 +1,147 @@
 # AI Customer Support Assistant
 
-Learning MVP using Java 21, Spring Boot 4.0.10, Spring AI 2.0.3 and local Ollama. Spring AI 2.0.x supports Spring Boot 4.0.x.
+A small demo app that answers customer support questions using your documents. Upload a PDF, ask a question, and the app looks for relevant passages before asking its local AI model to write an answer.
 
-## Features
-- Chat REST API backed by a local Ollama LLM.
-- PDF upload and text extraction using Apache PDFBox.
-- Text chunking and embeddings using Ollama.
-- In-memory semantic retrieval with cosine similarity.
-- RAG prompt: retrieved company-document text is provided to the LLM.
+## What the app does
 
-## Prerequisites (macOS)
-- Java 21
-- Maven (`brew install maven`)
-- Ollama: https://ollama.com/download
+1. You upload a text-based PDF, such as a refund or returns policy.
+2. The app reads the PDF and prepares short passages for searching.
+3. When you ask a question, it finds the passages that seem most relevant.
+4. A local AI model uses those passages to draft an answer and show which file it used.
 
-Download models:
+This approach is called **retrieval-augmented generation (RAG)**. In plain terms, the app looks up information in your documents before it answers. The project is an educational demo, so check answers against the source document before relying on them.
+
+## What you need
+
+This project is set up for macOS and needs:
+
+- **Java 21** to run the application. Install it from [Adoptium](https://adoptium.net/temurin/releases/?version=21).
+- **Maven** to build and start the application. If you use Homebrew, run `brew install maven`.
+- **Ollama** to run the AI models on your computer. Install it from [ollama.com](https://ollama.com/download).
+
+After installing Java and Maven, check that they are available in Terminal:
+
+```bash
+java -version
+mvn -version
+```
+
+Both should report Java 21.
+
+## Start the AI model
+
+Open the Ollama app and leave it running. In Terminal, download the two models the app uses:
+
 ```bash
 ollama pull llama3.2
 ollama pull nomic-embed-text
 ```
-Check Ollama:
+
+`llama3.2` writes answers. `nomic-embed-text` helps the app find relevant passages in PDFs. The first download may take a little while.
+
+## Start the application
+
+Open Terminal in the project folder (the folder containing `pom.xml`) and start the app:
+
 ```bash
-curl http://localhost:11434
+mvn spring-boot:run
 ```
 
-## Run
-```bash
-mvn -version
-mvn clean spring-boot:run
-```
-Application: http://localhost:8080
+Keep this Terminal window open while using the app. When the startup messages finish, the server is available at `http://localhost:8080`.
 
-## API documentation
-Swagger UI: http://localhost:8080/swagger-ui.html
-OpenAPI JSON: http://localhost:8080/v3/api-docs
-RAG Debug Dashboard: http://localhost:8080/rag-debug.html
+To stop it, return to that Terminal window and press **Control+C**.
 
-## API endpoints
-- `GET /api/health` — application health.
-- `POST /api/chat` — ask a customer support question (`{"question":"..."}`).
-- `POST /api/documents/upload` — upload a PDF as multipart form data in the `file` field.
-- `GET /api/documents/status` — number of chunks currently in the in-memory knowledge base.
-- `GET /api/rag/stats` — document count, chunk count, and embedding dimensions.
-- `GET /api/rag/chunks` — inspect stored chunk text; add `?includeEmbeddings=true` to include vectors.
-- `GET /api/rag/search?question=...` — retrieve the top four chunks with cosine similarity scores, without calling the LLM.
-- `POST /api/rag/debug` — return top matches, the exact context assembled for Ollama, and the generated answer.
+## Try it in your browser
 
-The dashboard can upload a PDF, inspect stored chunks and vectors, run retrieval without generation, or run retrieval followed by Ollama generation. The index and embeddings live in memory and reset when the application restarts.
+### 1. Open the RAG Debug Dashboard
 
-RAG inspection examples:
+Go to [http://localhost:8080/rag-debug.html](http://localhost:8080/rag-debug.html). From this page you can:
+
+- Upload a PDF and see how many passages were added.
+- Browse the saved passages and their source file names.
+- Optionally display the numerical embedding vectors.
+- Search for passages relevant to a question without asking the AI to answer.
+- Ask Ollama to answer and inspect the passages and context used to create its response.
+
+Use a PDF that contains selectable text. Scanned PDFs that are just images are not supported because this demo does not include OCR.
+
+### 2. Ask the customer support API
+
+There is not a separate chat screen yet. To try the chat endpoint, open [Swagger UI](http://localhost:8080/swagger-ui.html):
+
+1. Expand **POST `/api/chat`**.
+2. Select **Try it out**.
+3. Use this request body:
+
+   ```json
+   {
+     "question": "What is the return policy?"
+   }
+   ```
+
+4. Select **Execute**. The response shows the answer, source file names, and number of passages retrieved.
+
+For answers grounded in your own policy, upload the PDF in the dashboard first. Without indexed documents, the app can still ask Ollama a general question, but it has no company policy to look up.
+
+## RAG inspection APIs
+
+The dashboard uses these endpoints. You can also try them in Swagger UI:
+
+| Endpoint | What it shows |
+| --- | --- |
+| `GET /api/rag/stats` | Number of PDFs and passages, vector size, and chunking settings |
+| `GET /api/rag/chunks` | Saved passages and their source file names |
+| `GET /api/rag/chunks?includeEmbeddings=true` | Saved passages plus their numerical vectors; this response can be large |
+| `GET /api/rag/search?question=...` | The four closest passages and their cosine similarity scores; does not call Ollama |
+| `POST /api/rag/debug` | Retrieved passages, the context sent to Ollama, and Ollama’s final answer |
+
+Example commands for Terminal:
+
 ```bash
 curl http://localhost:8080/api/rag/stats
 curl http://localhost:8080/api/rag/chunks
-curl 'http://localhost:8080/api/rag/chunks?includeEmbeddings=true'
-curl -G http://localhost:8080/api/rag/search --data-urlencode 'question=What is the return policy?'
+curl -G http://localhost:8080/api/rag/search \
+  --data-urlencode 'question=What is the return policy?'
 curl -X POST http://localhost:8080/api/rag/debug \
   -H 'Content-Type: application/json' \
   -d '{"question":"What is the return policy?"}'
 ```
 
-Health:
-```bash
-curl http://localhost:8080/api/health
-```
+The similarity score helps compare results. A higher score means the passage is a closer match to the question; it is not a confidence percentage.
 
-## Chat API
-```bash
-curl -X POST http://localhost:8080/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"question":"Explain your refund policy."}'
-```
+## Other API endpoints
 
-## Upload a PDF
-```bash
-curl -X POST http://localhost:8080/api/documents/upload \
-  -F "file=@./sample-refund-policy.pdf"
-```
-Check indexed chunks:
-```bash
-curl http://localhost:8080/api/documents/status
-```
-Ask from uploaded policy:
-```bash
-curl -X POST http://localhost:8080/api/chat \
-  -H "Content-Type: application/json" \
-  -d '{"question":"How many days do customers have to return an item?"}'
-```
+- `GET /api/health` — confirms the application is responding.
+- `POST /api/chat` — asks a question and returns an answer, sources, and retrieved passage count.
+- `POST /api/documents/upload` — accepts a PDF upload.
+- `GET /api/documents/status` — returns the total number of saved passages.
 
-## RAG flow
-1. Upload PDF.
-2. PDFBox extracts text.
-3. KnowledgeBaseService splits text into overlapping chunks.
-4. Spring AI Ollama EmbeddingModel creates vectors.
-5. Vectors/chunks are stored in memory for this MVP.
-6. Question is embedded and top four chunks are retrieved using cosine similarity.
-7. Retrieved context is sent to ChatClient.
-8. Answer and source filenames are returned.
+The OpenAPI definition is available at [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs).
 
-## Limitations
-- In-memory knowledge base is cleared when the application restarts.
-- No persistent pgvector database yet.
-- No authentication, chat history persistence, OCR, tenant isolation, rate limiting or production guardrails.
-- Validate generated answers before using them for business-critical decisions.
-- Do not upload confidential documents unless authorized.
+## Important limitations
+
+- Uploaded documents and their vectors are held **in memory**. They disappear when the app stops or restarts, so upload the PDFs again next time.
+- The app does not save chat history or use a permanent database.
+- Scanned PDFs need OCR, which is not included.
+- This demo has no authentication or production security controls. Do not expose it to the public internet or upload confidential documents.
+- Ollama is configured at `http://localhost:11434`, so model requests run on the same computer by default.
 
 ## Troubleshooting
-`ollama list` should show both `llama3.2` and `nomic-embed-text`. If missing, pull them.
-`java -version` and `mvn -version` should both report Java 21.
-If the app cannot connect to Ollama, open the Ollama app and retry.
+
+**The app cannot connect to Ollama**
+
+Open the Ollama app, then check that the models are installed:
+
+```bash
+ollama list
+```
+
+The list should include `llama3.2` and `nomic-embed-text`.
+
+**The dashboard or Swagger UI does not load**
+
+Make sure the application is still running in Terminal and that startup completed. Open the page again at `http://localhost:8080/rag-debug.html` or `http://localhost:8080/swagger-ui.html`.
+
+**A PDF uploads but no passages appear**
+
+Use a PDF with selectable text. Image-only scans cannot be read by this version of the app.
