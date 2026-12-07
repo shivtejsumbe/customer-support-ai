@@ -31,6 +31,16 @@ mvn clean spring-boot:run
 ```
 Application: http://localhost:8080
 
+## API documentation
+Swagger UI: http://localhost:8080/swagger-ui.html
+OpenAPI JSON: http://localhost:8080/v3/api-docs
+
+## API endpoints
+- `GET /api/health` — application health.
+- `POST /api/chat` — ask a customer support question (`{"question":"..."}`).
+- `POST /api/documents/upload` — upload a PDF as multipart form data in the `file` field.
+- `GET /api/documents/status` — number of chunks currently in the in-memory knowledge base.
+
 Health:
 ```bash
 curl http://localhost:8080/api/health
