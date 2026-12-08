@@ -8,18 +8,18 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/documents")
-@Tag(name = "Documents", description = "PDF ingestion and in-memory knowledge base status")
+@Tag(name = "Documents", description = "PDF ingestion and persistent knowledge base status")
 public class DocumentController {
   private final PdfIngestionService ingestion;
   private final KnowledgeBaseService knowledgeBase;
   public DocumentController(PdfIngestionService ingestion, KnowledgeBaseService knowledgeBase) { this.ingestion=ingestion; this.knowledgeBase=knowledgeBase; }
-  @Operation(summary = "Upload and index a PDF", description = "Extracts text, creates embeddings, and adds chunks to the in-memory knowledge base.")
+  @Operation(summary = "Upload and index a PDF", description = "Extracts text, creates embeddings, and stores the chunks in PostgreSQL with pgvector.")
   @PostMapping(value="/upload", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
   public UploadResponse upload(@RequestPart("file") MultipartFile file) throws Exception {
     int count=ingestion.ingest(file);
-    return new UploadResponse(file.getOriginalFilename(), count, "PDF processed and chunks added to the in-memory knowledge base.");
+    return new UploadResponse(file.getOriginalFilename(), count, "PDF processed and chunks saved to the PostgreSQL knowledge base.");
   }
-  @Operation(summary = "Get knowledge base status", description = "Returns the number of indexed text chunks currently held in memory.")
+  @Operation(summary = "Get knowledge base status", description = "Returns the number of indexed text chunks saved in PostgreSQL.")
   @GetMapping("/status") public Status status() { return new Status(knowledgeBase.totalChunks()); }
   public record Status(int totalChunks) {}
 }

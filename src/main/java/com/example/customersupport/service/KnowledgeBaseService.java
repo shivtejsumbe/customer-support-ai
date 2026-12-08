@@ -1,25 +1,38 @@
 package com.example.customersupport.service;
 
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 @Service
 public class KnowledgeBaseService {
   private static final int CHUNK_SIZE = 900, OVERLAP = 120;
   private final EmbeddingModel embeddingModel;
-  private final List<KnowledgeChunk> chunks = new CopyOnWriteArrayList<>();
-  private final AtomicInteger nextChunkId = new AtomicInteger(1);
+  private final JdbcTemplate jdbcTemplate;
 
-  public KnowledgeBaseService(EmbeddingModel embeddingModel) { this.embeddingModel = embeddingModel; }
+  public KnowledgeBaseService(EmbeddingModel embeddingModel, JdbcTemplate jdbcTemplate) {
+    this.embeddingModel = embeddingModel;
+    this.jdbcTemplate = jdbcTemplate;
+  }
 
+  @Transactional
   public int addDocument(String filename, String text) {
     List<String> parts = split(text);
+    if (parts.isEmpty()) return 0;
+    List<float[]> embeddings = parts.stream().map(embeddingModel::embed).toList();
+    Long documentId = jdbcTemplate.queryForObject(
+      "INSERT INTO rag_documents (filename) VALUES (?) RETURNING id", Long.class, filename);
+    if (documentId == null) throw new IllegalStateException("Could not save the uploaded document.");
     for (int i = 0; i < parts.size(); i++) {
-      String part = parts.get(i);
-      chunks.add(new KnowledgeChunk(nextChunkId.getAndIncrement(), filename, i, part, embeddingModel.embed(part)));
+      jdbcTemplate.update(
+        "INSERT INTO rag_chunks (document_id, filename, chunk_number, content, embedding) " +
+          "VALUES (?, ?, ?, ?, CAST(? AS vector))",
+        documentId, filename, i, parts.get(i), toVectorLiteral(embeddings.get(i)));
     }
     return parts.size();
   }
@@ -30,27 +43,38 @@ public class KnowledgeBaseService {
 
   public List<SearchResult> searchWithScores(String question, int topK) {
     if (question == null || question.isBlank()) throw new IllegalArgumentException("Question must not be blank.");
-    if (chunks.isEmpty()) return List.of();
-    float[] queryVector = embeddingModel.embed(question);
-    return chunks.stream()
-      .map(c -> new SearchResult(c, cosine(queryVector, c.embedding())))
-      .sorted(Comparator.comparingDouble(SearchResult::score).reversed())
-      .limit(topK).toList();
+    if (topK <= 0 || totalChunks() == 0) return List.of();
+    String queryVector = toVectorLiteral(embeddingModel.embed(question));
+    return jdbcTemplate.query(
+      "SELECT id, filename, chunk_number, content, embedding::text AS embedding, " +
+        "1 - (embedding <=> CAST(? AS vector)) AS score " +
+        "FROM rag_chunks ORDER BY embedding <=> CAST(? AS vector) LIMIT ?",
+      (rs, rowNum) -> new SearchResult(readChunk(rs), rs.getDouble("score")),
+      queryVector, queryVector, topK);
   }
 
-  public int totalChunks() { return chunks.size(); }
+  public int totalChunks() { return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM rag_chunks", Integer.class); }
   public int chunkSize() { return CHUNK_SIZE; }
   public int overlap() { return OVERLAP; }
 
-  public List<KnowledgeChunk> getChunks() { return List.copyOf(chunks); }
+  public List<KnowledgeChunk> getChunks() {
+    return jdbcTemplate.query(
+      "SELECT id, filename, chunk_number, content, embedding::text AS embedding " +
+        "FROM rag_chunks ORDER BY id",
+      (rs, rowNum) -> readChunk(rs));
+  }
 
   public int embeddingDimensions() {
-    return chunks.isEmpty() ? 0 : chunks.getFirst().embedding().length;
+    List<Integer> dimensions = jdbcTemplate.query(
+      "SELECT vector_dims(embedding) FROM rag_chunks ORDER BY id LIMIT 1",
+      (rs, rowNum) -> rs.getInt(1));
+    return dimensions.isEmpty() ? 0 : dimensions.getFirst();
   }
 
   public Map<String, Long> chunksPerDocument() {
     Map<String, Long> counts = new LinkedHashMap<>();
-    chunks.forEach(chunk -> counts.merge(chunk.filename(), 1L, Long::sum));
+    jdbcTemplate.query("SELECT filename, COUNT(*) AS chunk_count FROM rag_chunks GROUP BY filename ORDER BY filename",
+      (RowCallbackHandler) rs -> counts.put(rs.getString("filename"), rs.getLong("chunk_count")));
     return Collections.unmodifiableMap(counts);
   }
 
@@ -72,11 +96,27 @@ public class KnowledgeBaseService {
     return result;
   }
 
-  private double cosine(float[] a, float[] b) {
-    if (a.length != b.length) return 0;
-    double dot=0, aa=0, bb=0;
-    for (int i=0;i<a.length;i++) { dot+=a[i]*b[i]; aa+=a[i]*a[i]; bb+=b[i]*b[i]; }
-    return aa == 0 || bb == 0 ? 0 : dot/(Math.sqrt(aa)*Math.sqrt(bb));
+  private static KnowledgeChunk readChunk(ResultSet rs) throws SQLException {
+    return new KnowledgeChunk(rs.getInt("id"), rs.getString("filename"), rs.getInt("chunk_number"),
+      rs.getString("content"), parseVector(rs.getString("embedding")));
+  }
+
+  private static String toVectorLiteral(float[] vector) {
+    StringBuilder value = new StringBuilder("[");
+    for (int i = 0; i < vector.length; i++) {
+      if (i > 0) value.append(',');
+      value.append(vector[i]);
+    }
+    return value.append(']').toString();
+  }
+
+  private static float[] parseVector(String literal) {
+    String values = literal.substring(1, literal.length() - 1);
+    if (values.isBlank()) return new float[0];
+    String[] parts = values.split(",");
+    float[] vector = new float[parts.length];
+    for (int i = 0; i < parts.length; i++) vector[i] = Float.parseFloat(parts[i]);
+    return vector;
   }
 
   public record KnowledgeChunk(int chunkId, String filename, int chunkNumber, String content, float[] embedding) {}

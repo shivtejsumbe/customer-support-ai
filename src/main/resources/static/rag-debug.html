@@ -76,7 +76,7 @@
   <header>
     <div class="eyebrow">Customer Support AI · Developer tools</div>
     <h1>RAG Debug Dashboard</h1>
-    <p>Inspect the documents and chunks in memory, compare retrieval matches, and see the exact context and answer produced for a question.</p>
+    <p>Inspect the documents and chunks saved in PostgreSQL, compare retrieval matches, and see the exact context and answer produced for a question.</p>
   </header>
   <main>
     <div class="toolbar">
@@ -84,10 +84,10 @@
       <button class="quiet" id="refreshButton" type="button">Refresh data</button>
     </div>
     <section class="cards" aria-label="RAG index summary">
-      <article class="card"><div class="card-label">Documents</div><div class="card-value" id="documentCount">—</div><div class="card-sub" id="documentNames">Uploaded PDFs held in memory</div></article>
+      <article class="card"><div class="card-label">Documents</div><div class="card-value" id="documentCount">—</div><div class="card-sub" id="documentNames">Uploaded PDF records in PostgreSQL</div></article>
       <article class="card"><div class="card-label">Stored chunks</div><div class="card-value" id="chunkCount">—</div><div class="card-sub" id="chunkingInfo">Chunking settings</div></article>
       <article class="card"><div class="card-label">Embedding size</div><div class="card-value" id="embeddingDimensions">—</div><div class="card-sub">Numbers per stored chunk vector</div></article>
-      <article class="card"><div class="card-label">Storage</div><div class="card-value" style="font-size:20px">In memory</div><div class="card-sub">Cleared when the app restarts</div></article>
+      <article class="card"><div class="card-label">Storage</div><div class="card-value" style="font-size:20px">PostgreSQL</div><div class="card-sub">Saved in a persistent Docker volume</div></article>
     </section>
 
     <div class="layout">
@@ -158,7 +158,7 @@
         byId("chunkCount").textContent = stats.totalChunks;
         byId("embeddingDimensions").textContent = stats.embeddingDimensions || "—";
         byId("chunkingInfo").textContent = `${stats.chunkSize} character target · ${stats.overlap} character overlap`;
-        byId("documentNames").textContent = stats.documents.length ? stats.documents.map((doc) => doc.filename).join(", ") : "Uploaded PDFs held in memory";
+        byId("documentNames").textContent = stats.documents.length ? stats.documents.map((doc) => doc.filename).join(", ") : "Uploaded PDF records in PostgreSQL";
         byId("documentsList").innerHTML = stats.documents.length
           ? stats.documents.map((doc) => `<div class="document-row"><strong>${escapeHtml(doc.filename)}</strong><span>${doc.chunks} chunks</span></div>`).join("")
           : '<div class="empty">No indexed PDFs yet. Upload one to get started.</div>';
@@ -189,7 +189,7 @@
       const button = byId(generateAnswer ? "answerButton" : "retrieveButton");
       button.disabled = true;
       byId("queryOutput").hidden = false;
-      byId("resultsList").innerHTML = '<div class="empty">Searching the in-memory index…</div>';
+      byId("resultsList").innerHTML = '<div class="empty">Searching the PostgreSQL vector index…</div>';
       byId("contextSection").hidden = true;
       byId("answerSection").hidden = true;
       setStatus(byId("queryStatus"), generateAnswer ? "Retrieving chunks and waiting for Ollama…" : "Retrieving the top four chunks…");

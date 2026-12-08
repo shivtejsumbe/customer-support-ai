@@ -18,6 +18,7 @@ This project is set up for macOS and needs:
 - **Java 21** to run the application. Install it from [Adoptium](https://adoptium.net/temurin/releases/?version=21).
 - **Maven** to build and start the application. If you use Homebrew, run `brew install maven`.
 - **Ollama** to run the AI models on your computer. Install it from [ollama.com](https://ollama.com/download).
+- **Docker Desktop** to run PostgreSQL with pgvector locally. Install it from [docker.com](https://www.docker.com/products/docker-desktop/).
 
 After installing Java and Maven, check that they are available in Terminal:
 
@@ -38,6 +39,21 @@ ollama pull nomic-embed-text
 ```
 
 `llama3.2` writes answers. `nomic-embed-text` helps the app find relevant passages in PDFs. The first download may take a little while.
+
+## Start the local database
+
+The application uses PostgreSQL with the `pgvector` extension to keep document chunks and their embeddings between restarts. Docker Desktop must be running.
+
+From the project folder, start the database:
+
+```bash
+docker compose up -d postgres
+docker compose ps
+```
+
+The database is available only on this Mac at `localhost:5432`. Its login settings are kept in the ignored `.env` file; copy `.env.example` to `.env` and choose a local password when setting up a fresh checkout. The first application startup creates the database tables and enables the vector extension.
+
+Uploaded PDF text chunks and embeddings are stored in Docker's `postgres_data` volume. Stopping the database does not remove them. To stop it, run `docker compose stop postgres`. **Do not run `docker compose down -v` unless you intend to erase the saved database data.** The original PDF file and chat history are not stored in this version.
 
 ## Start the application
 
@@ -136,8 +152,8 @@ The OpenAPI definition is available at [http://localhost:8080/v3/api-docs](http:
 
 ## Important limitations
 
-- Uploaded documents and their vectors are held **in memory**. They disappear when the app stops or restarts, so upload the PDFs again next time.
-- The app does not save chat history or use a permanent database.
+- Uploaded document chunks and their vectors are saved in the local PostgreSQL database, so they remain after the app restarts as long as the Docker volume is kept.
+- The original PDF files and chat history are not saved.
 - Scanned PDFs need OCR, which is not included.
 - This demo has no authentication or production security controls. Do not expose it to the public internet or upload confidential documents.
 - Ollama is configured at `http://localhost:11434`, so model requests run on the same computer by default.
