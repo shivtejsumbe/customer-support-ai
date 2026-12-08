@@ -65,9 +65,11 @@ Go to [http://localhost:8080/rag-debug.html](http://localhost:8080/rag-debug.htm
 
 Use a PDF that contains selectable text. Scanned PDFs that are just images are not supported because this demo does not include OCR.
 
-### 2. Ask the customer support API
+### 2. Ask a question
 
-There is not a separate chat screen yet. To try the chat endpoint, open [Swagger UI](http://localhost:8080/swagger-ui.html):
+The RAG Debug Dashboard includes a **Retrieve and answer** panel. Enter your question and choose **Retrieve and ask Ollama** to see an AI answer with the passages and context used to create it. Choose **Retrieve top 4** if you only want to inspect the matching passages without generating an answer.
+
+You can also try the chat API in [Swagger UI](http://localhost:8080/swagger-ui.html):
 
 1. Expand **POST `/api/chat`**.
 2. Select **Try it out**.
@@ -93,7 +95,7 @@ Two sample customer support PDFs are included in `src/main/resources/sample-pdf/
 They contain fictional customer support information for testing the RAG (retrieval-augmented generation) pipeline. Use them to try the document upload and question-answering flow:
 
 1. Open the RAG Debug Dashboard above and upload one of the PDFs. You can also upload a PDF through `POST /api/documents/upload` in Swagger UI.
-2. Ask a question through `POST /api/chat` in Swagger UI.
+2. Ask a question in the dashboard’s **Retrieve and answer** panel, or use `POST /api/chat` in Swagger UI.
 3. Check the retrieved passages in the dashboard or use `POST /api/rag/debug` to inspect the retrieved chunks, context sent to the model, and answer.
 4. Compare the answer with the sample PDF to see whether it is supported by the document.
 
